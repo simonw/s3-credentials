@@ -818,6 +818,26 @@ def list_buckets(buckets, details, nl, csv, tsv, **boto_options):
 
 
 @cli.command()
+@click.argument("buckets", nargs=-1, required=True)
+@common_boto3_options
+def delete_bucket(buckets, **boto_options):
+    """
+    Delete specified empty S3 buckets
+
+        s3-credentials delete-bucket my-bucket
+
+    Use delete-objects first to remove any objects in the bucket.
+    """
+    s3 = make_client("s3", **boto_options)
+    for bucket in buckets:
+        try:
+            s3.delete_bucket(Bucket=bucket)
+        except botocore.exceptions.ClientError as ex:
+            raise click.ClickException(str(ex))
+        click.echo("Deleted bucket: {}".format(bucket))
+
+
+@cli.command()
 @click.argument("usernames", nargs=-1, required=True)
 @common_boto3_options
 def delete_user(usernames, **boto_options):
