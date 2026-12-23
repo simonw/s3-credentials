@@ -24,12 +24,21 @@ PUBLIC_ACCESS_BLOCK_CONFIGURATION = {
 }
 
 
+class AuthenticationFailed(click.ClickException):
+    pass
+
+
 def bucket_exists(s3, bucket):
     try:
         s3.head_bucket(Bucket=bucket)
         return True
-    except botocore.exceptions.ClientError:
-        return False
+    except botocore.exceptions.ClientError as ex:
+        error_code = ex.response.get("Error", {}).get("Code")
+        if error_code in (None, "404", "NoSuchBucket", "NotFound"):
+            return False
+        raise AuthenticationFailed(
+            "Could not check bucket {!r}: {}".format(bucket, ex)
+        ) from ex
 
 
 def user_exists(iam, username):

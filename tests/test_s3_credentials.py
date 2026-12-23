@@ -1269,3 +1269,25 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_bucket_exists_reports_authentication_failure(mocker):
+    from s3_credentials.cli import AuthenticationFailed, bucket_exists
+
+    s3 = Mock()
+    s3.head_bucket.side_effect = botocore.exceptions.ClientError(
+        {"Error": {"Code": "ExpiredToken", "Message": "The session token has expired"}},
+        "HeadBucket",
+    )
+    with pytest.raises(AuthenticationFailed, match="Could not check bucket"):
+        bucket_exists(s3, "example-bucket")
+
+
+def test_bucket_exists_returns_false_for_missing_bucket():
+    from s3_credentials.cli import bucket_exists
+
+    s3 = Mock()
+    s3.head_bucket.side_effect = botocore.exceptions.ClientError(
+        {"Error": {"Code": "NoSuchBucket"}}, "HeadBucket"
+    )
+    assert not bucket_exists(s3, "example-bucket")
