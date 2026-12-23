@@ -23,6 +23,13 @@ PUBLIC_ACCESS_BLOCK_CONFIGURATION = {
     "RestrictPublicBuckets": False,
 }
 
+PRIVATE_ACCESS_BLOCK_CONFIGURATION = {
+    "BlockPublicAcls": True,
+    "IgnorePublicAcls": True,
+    "BlockPublicPolicy": True,
+    "RestrictPublicBuckets": True,
+}
+
 
 def bucket_exists(s3, bucket):
     try:
@@ -981,6 +988,34 @@ def list_bucket(bucket, prefix, urls, nl, csv, tsv, **boto_options):
         )
     except botocore.exceptions.ClientError as e:
         raise click.ClickException(e)
+
+
+@cli.command()
+@click.argument("bucket")
+@common_boto3_options
+def set_private_policy(bucket, **boto_options):
+    """
+    Remove the bucket policy and block public access
+
+    To make an existing bucket private:
+
+        s3-credentials set-private-policy my-bucket
+    """
+    s3 = make_client("s3", **boto_options)
+    if not bucket_exists(s3, bucket):
+        raise click.ClickException("Bucket {} does not exist".format(bucket))
+    try:
+        s3.delete_bucket_policy(Bucket=bucket)
+    except botocore.exceptions.ClientError as ex:
+        if ex.response.get("Error", {}).get("Code") != "NoSuchBucketPolicy":
+            raise click.ClickException(str(ex))
+    try:
+        s3.put_public_access_block(
+            Bucket=bucket,
+            PublicAccessBlockConfiguration=PRIVATE_ACCESS_BLOCK_CONFIGURATION,
+        )
+    except botocore.exceptions.ClientError as ex:
+        raise click.ClickException(str(ex))
 
 
 @cli.command()
