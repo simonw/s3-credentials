@@ -1269,3 +1269,30 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_list_user_policies_nl(mocker):
+    boto3 = mocker.patch("boto3.client")
+    boto3.return_value = Mock()
+    boto3.return_value.get_user_policy.return_value = {
+        "PolicyDocument": {"policy": "here"}
+    }
+    paginator = Mock()
+    paginator.paginate.side_effect = [
+        [{"Users": [{"UserName": "one"}]}],
+    ]
+    policies_paginator = Mock()
+    policies_paginator.paginate.return_value = [{"PolicyNames": ["policy-one"]}]
+    boto3().get_paginator.side_effect = lambda name: (
+        paginator if name == "list_users" else policies_paginator
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["list-user-policies", "--nl"], catch_exceptions=False
+    )
+    assert result.exit_code == 0
+    assert json.loads(result.output) == {
+        "UserName": "one",
+        "PolicyName": "policy-one",
+        "PolicyDocument": {"policy": "here"},
+    }
