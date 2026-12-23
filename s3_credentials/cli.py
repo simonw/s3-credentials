@@ -65,6 +65,10 @@ def common_boto3_options(fn):
                 type=click.File("r"),
                 help="Path to JSON/INI file containing credentials",
             ),
+            click.option(
+                "--profile",
+                help="AWS profile to use",
+            ),
         )
     ):
         fn = decorator(fn)
@@ -857,7 +861,15 @@ def delete_user(usernames, **boto_options):
         click.echo("  Deleted user")
 
 
-def make_client(service, access_key, secret_key, session_token, endpoint_url, auth):
+def make_client(
+    service,
+    access_key,
+    secret_key,
+    session_token,
+    endpoint_url,
+    auth,
+    profile=None,
+):
     if auth:
         if access_key or secret_key or session_token:
             raise click.ClickException(
@@ -890,7 +902,8 @@ def make_client(service, access_key, secret_key, session_token, endpoint_url, au
         kwargs["aws_session_token"] = session_token
     if endpoint_url:
         kwargs["endpoint_url"] = endpoint_url
-    return boto3.client(service, **kwargs)
+    session = boto3.Session(profile_name=profile)
+    return session.client(service, **kwargs)
 
 
 def ensure_s3_role_exists(iam, sts):
