@@ -409,7 +409,11 @@ def create(
                             "... then configure index.html and error.html website settings"
                         )
                 else:
-                    s3.create_bucket(Bucket=bucket, **kwargs)
+                    s3.create_bucket(
+                        Bucket=bucket,
+                        ObjectOwnership="BucketOwnerEnforced",
+                        **kwargs,
+                    )
                     info = "Created bucket: {}".format(bucket)
                     if bucket_region:
                         info += " in region: {}".format(bucket_region)

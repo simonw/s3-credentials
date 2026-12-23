@@ -490,7 +490,7 @@ def test_create_public(mocker):
             "call('iam')",
             "call('sts')",
             "call().head_bucket(Bucket='pytest-bucket-simonw-1')",
-            "call().create_bucket(Bucket='pytest-bucket-simonw-1')",
+            "call().create_bucket(Bucket='pytest-bucket-simonw-1', ObjectOwnership='BucketOwnerEnforced')",
             "call().put_public_access_block(Bucket='pytest-bucket-simonw-1', PublicAccessBlockConfiguration={'BlockPublicAcls': False, 'IgnorePublicAcls': False, 'BlockPublicPolicy': False, 'RestrictPublicBuckets': False})",
             'call().put_bucket_policy(Bucket=\'pytest-bucket-simonw-1\', Policy=\'{"Version": "2012-10-17", "Statement": [{"Sid": "AllowAllGetObject", "Effect": "Allow", "Principal": "*", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::pytest-bucket-simonw-1/*"]}]}\')',
             "call().get_user(UserName='s3.read-write.pytest-bucket-simonw-1')",
@@ -533,7 +533,7 @@ def test_create_website(mocker):
             "call('iam')",
             "call('sts')",
             "call().head_bucket(Bucket='pytest-bucket-simonw-1')",
-            "call().create_bucket(Bucket='pytest-bucket-simonw-1')",
+            "call().create_bucket(Bucket='pytest-bucket-simonw-1', ObjectOwnership='BucketOwnerEnforced')",
             "call().put_public_access_block(Bucket='pytest-bucket-simonw-1', PublicAccessBlockConfiguration={'BlockPublicAcls': False, 'IgnorePublicAcls': False, 'BlockPublicPolicy': False, 'RestrictPublicBuckets': False})",
             'call().put_bucket_policy(Bucket=\'pytest-bucket-simonw-1\', Policy=\'{"Version": "2012-10-17", "Statement": [{"Sid": "AllowAllGetObject", "Effect": "Allow", "Principal": "*", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::pytest-bucket-simonw-1/*"]}]}\')',
             "call().put_bucket_website(Bucket='pytest-bucket-simonw-1', WebsiteConfiguration={'ErrorDocument': {'Key': 'error.html'}, 'IndexDocument': {'Suffix': 'index.html'}})",
@@ -1269,3 +1269,21 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_create_disables_acls(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["create", "acl-test-bucket", "--create-bucket", "--dry-run"],
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0
+    result = runner.invoke(
+        cli,
+        ["create", "acl-test-bucket", "--create-bucket"],
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0, result.output
+    ownership = moto_s3.get_bucket_ownership_controls(Bucket="acl-test-bucket")
+    assert ownership["OwnershipControls"]["Rules"][0]["ObjectOwnership"] == "BucketOwnerEnforced"
