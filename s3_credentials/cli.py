@@ -999,6 +999,10 @@ def set_public_policy(bucket, **boto_options):
         raise click.ClickException("Bucket {} does not exist".format(bucket))
     bucket_policy = policies.bucket_policy_allow_all_get(bucket)
     try:
+        s3.put_public_access_block(
+            Bucket=bucket,
+            PublicAccessBlockConfiguration=PUBLIC_ACCESS_BLOCK_CONFIGURATION,
+        )
         s3.put_bucket_policy(Bucket=bucket, Policy=json.dumps(bucket_policy))
     except botocore.exceptions.ClientError as e:
         raise click.ClickException(str(e))
