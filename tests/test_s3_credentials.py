@@ -1269,3 +1269,38 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_set_private_policy(moto_s3):
+    moto_s3.put_bucket_policy(
+        Bucket="my-bucket",
+        Policy=json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Resource": "arn:aws:s3:::my-bucket/*",
+                    }
+                ],
+            }
+        ),
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["set-private-policy", "my-bucket"], catch_exceptions=False
+    )
+    assert result.exit_code == 0, result.output
+    with pytest.raises(botocore.exceptions.ClientError):
+        moto_s3.get_bucket_policy(Bucket="my-bucket")
+    block = moto_s3.get_public_access_block(Bucket="my-bucket")[
+        "PublicAccessBlockConfiguration"
+    ]
+    assert block == {
+        "BlockPublicAcls": True,
+        "IgnorePublicAcls": True,
+        "BlockPublicPolicy": True,
+        "RestrictPublicBuckets": True,
+    }
