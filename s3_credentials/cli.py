@@ -187,7 +187,15 @@ class StatementParam(click.ParamType):
     help="Bucket policy for allowing public access",
     is_flag=True,
 )
-def policy(buckets, read_only, write_only, prefix, extra_statements, public_bucket):
+@click.option(
+    "--key",
+    "keys",
+    multiple=True,
+    help="Restrict access to specific object key(s)",
+)
+def policy(
+    buckets, read_only, write_only, prefix, extra_statements, public_bucket, keys
+):
     """
     Output generated JSON policy for one or more buckets
 
@@ -215,13 +223,13 @@ def policy(buckets, read_only, write_only, prefix, extra_statements, public_buck
     statements = []
     if permission == "read-write":
         for bucket in buckets:
-            statements.extend(policies.read_write_statements(bucket, prefix))
+            statements.extend(policies.read_write_statements(bucket, prefix, keys=keys))
     elif permission == "read-only":
         for bucket in buckets:
-            statements.extend(policies.read_only_statements(bucket, prefix))
+            statements.extend(policies.read_only_statements(bucket, prefix, keys=keys))
     elif permission == "write-only":
         for bucket in buckets:
-            statements.extend(policies.write_only_statements(bucket, prefix))
+            statements.extend(policies.write_only_statements(bucket, prefix, keys=keys))
     else:
         assert False, "Unknown permission: {}".format(permission)
     if extra_statements:
@@ -259,6 +267,12 @@ def policy(buckets, read_only, write_only, prefix, extra_statements, public_buck
 )
 @click.option(
     "--prefix", help="Restrict to keys starting with this prefix", default="*"
+)
+@click.option(
+    "--key",
+    "keys",
+    multiple=True,
+    help="Restrict access to specific object key(s)",
 )
 @click.option(
     "--public",
@@ -303,6 +317,7 @@ def create(
     username,
     create_bucket,
     prefix,
+    keys,
     public,
     website,
     read_only,
@@ -447,13 +462,13 @@ def create(
         statements = []
         if permission == "read-write":
             for bucket in buckets:
-                statements.extend(policies.read_write_statements(bucket, prefix))
+                statements.extend(policies.read_write_statements(bucket, prefix, keys=keys))
         elif permission == "read-only":
             for bucket in buckets:
-                statements.extend(policies.read_only_statements(bucket, prefix))
+                statements.extend(policies.read_only_statements(bucket, prefix, keys=keys))
         elif permission == "write-only":
             for bucket in buckets:
-                statements.extend(policies.write_only_statements(bucket, prefix))
+                statements.extend(policies.write_only_statements(bucket, prefix, keys=keys))
         else:
             assert False, "Unknown permission: {}".format(permission)
         statements.extend(extra_statements)

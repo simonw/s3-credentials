@@ -1269,3 +1269,26 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_policy_specific_keys():
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["policy", "my-bucket", "--write-only", "--key", "foo/bar.txt", "--key", "baz.txt"],
+    )
+    assert result.exit_code == 0, result.output
+    policy = json.loads(result.output)
+    assert policy == {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Action": ["s3:PutObject"],
+                "Resource": [
+                    "arn:aws:s3:::my-bucket/foo/bar.txt",
+                    "arn:aws:s3:::my-bucket/baz.txt",
+                ],
+            }
+        ],
+    }
