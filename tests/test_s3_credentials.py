@@ -1269,3 +1269,22 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_set_public_policy(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["set-public-policy", "my-bucket"], catch_exceptions=False
+    )
+    assert result.exit_code == 0, result.output
+    policy = json.loads(moto_s3.get_bucket_policy(Bucket="my-bucket")["Policy"])
+    assert policy["Statement"][0]["Action"] == ["s3:GetObject"]
+    assert policy["Statement"][0]["Principal"] == "*"
+    assert policy["Statement"][0]["Resource"] == ["arn:aws:s3:::my-bucket/*"]
+
+
+def test_set_public_policy_missing_bucket(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(cli, ["set-public-policy", "missing-bucket"])
+    assert result.exit_code != 0
+    assert "does not exist" in result.output
