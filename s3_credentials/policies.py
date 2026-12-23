@@ -12,7 +12,7 @@ def read_write_statements(bucket, prefix="*"):
     return read_only_statements(bucket, prefix) + [
         {
             "Effect": "Allow",
-            "Action": ["s3:PutObject", "s3:DeleteObject"],
+            "Action": ["s3:PutObject", "s3:PutObjectAcl", "s3:DeleteObject"],
             "Resource": ["arn:aws:s3:::{}/{}".format(bucket, prefix)],
         }
     ]
@@ -90,7 +90,7 @@ def write_only_statements(bucket, prefix="*"):
     return [
         {
             "Effect": "Allow",
-            "Action": ["s3:PutObject"],
+            "Action": ["s3:PutObject", "s3:PutObjectAcl"],
             "Resource": ["arn:aws:s3:::{}/{}".format(bucket, prefix)],
         }
     ]
