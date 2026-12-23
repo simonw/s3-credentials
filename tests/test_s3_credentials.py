@@ -1269,3 +1269,21 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_create_access_key_limit_error(mocker):
+    boto3 = mocker.patch("boto3.client")
+    boto3.return_value = Mock()
+    boto3.return_value.create_access_key.side_effect = botocore.exceptions.ClientError(
+        {
+            "Error": {
+                "Code": "LimitExceeded",
+                "Message": "Cannot exceed quota for AccessKeysPerUser: 2",
+            }
+        },
+        "CreateAccessKey",
+    )
+    runner = CliRunner()
+    result = runner.invoke(cli, ["create", "my-bucket", "--username", "user"])
+    assert result.exit_code != 0
+    assert "maximum number of access keys" in result.output
