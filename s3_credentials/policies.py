@@ -1,33 +1,53 @@
-def read_write(bucket, prefix="*", extra_statements=None):
-    statements = read_write_statements(bucket, prefix=prefix)
+def read_write(bucket, prefix="*", extra_statements=None, keys=None):
+    statements = read_write_statements(bucket, prefix=prefix, keys=keys)
     if extra_statements:
         statements.extend(extra_statements)
     return wrap_policy(statements)
 
 
-def read_write_statements(bucket, prefix="*"):
-    # https://github.com/simonw/s3-credentials/issues/24
+def _object_resources(bucket, prefix, keys):
+    if keys:
+        return ["arn:aws:s3:::{}/{}".format(bucket, key) for key in keys]
     if not prefix.endswith("*"):
         prefix += "*"
-    return read_only_statements(bucket, prefix) + [
+    return ["arn:aws:s3:::{}/{}".format(bucket, prefix)]
+
+
+def read_write_statements(bucket, prefix="*", keys=None):
+    # https://github.com/simonw/s3-credentials/issues/24
+    return read_only_statements(bucket, prefix, keys=keys) + [
         {
             "Effect": "Allow",
             "Action": ["s3:PutObject", "s3:DeleteObject"],
-            "Resource": ["arn:aws:s3:::{}/{}".format(bucket, prefix)],
+            "Resource": _object_resources(bucket, prefix, keys),
         }
     ]
 
 
-def read_only(bucket, prefix="*", extra_statements=None):
-    statements = read_only_statements(bucket, prefix=prefix)
+def read_only(bucket, prefix="*", extra_statements=None, keys=None):
+    statements = read_only_statements(bucket, prefix=prefix, keys=keys)
     if extra_statements:
         statements.extend(extra_statements)
     return wrap_policy(statements)
 
 
-def read_only_statements(bucket, prefix="*"):
+def read_only_statements(bucket, prefix="*", keys=None):
     # https://github.com/simonw/s3-credentials/issues/23
     statements = []
+    if keys:
+        return [
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectAcl",
+                    "s3:GetObjectLegalHold",
+                    "s3:GetObjectRetention",
+                    "s3:GetObjectTagging",
+                ],
+                "Resource": _object_resources(bucket, prefix, keys),
+            }
+        ]
     if not prefix.endswith("*"):
         prefix += "*"
     if prefix != "*":
@@ -76,22 +96,20 @@ def read_only_statements(bucket, prefix="*"):
     ]
 
 
-def write_only(bucket, prefix="*", extra_statements=None):
-    statements = write_only_statements(bucket, prefix=prefix)
+def write_only(bucket, prefix="*", extra_statements=None, keys=None):
+    statements = write_only_statements(bucket, prefix=prefix, keys=keys)
     if extra_statements:
         statements.extend(extra_statements)
     return wrap_policy(statements)
 
 
-def write_only_statements(bucket, prefix="*"):
+def write_only_statements(bucket, prefix="*", keys=None):
     # https://github.com/simonw/s3-credentials/issues/25
-    if not prefix.endswith("*"):
-        prefix += "*"
     return [
         {
             "Effect": "Allow",
             "Action": ["s3:PutObject"],
-            "Resource": ["arn:aws:s3:::{}/{}".format(bucket, prefix)],
+            "Resource": _object_resources(bucket, prefix, keys),
         }
     ]
 
