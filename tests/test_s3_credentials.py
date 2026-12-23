@@ -1269,3 +1269,19 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_delete_bucket(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["delete-bucket", "my-bucket"], catch_exceptions=False
+    )
+    assert result.exit_code == 0, result.output
+    assert "Deleted bucket: my-bucket" in result.output
+    assert "my-bucket" not in [b["Name"] for b in moto_s3.list_buckets()["Buckets"]]
+
+
+def test_delete_bucket_missing(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(cli, ["delete-bucket", "missing-bucket"])
+    assert result.exit_code != 0
