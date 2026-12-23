@@ -985,6 +985,27 @@ def list_bucket(bucket, prefix, urls, nl, csv, tsv, **boto_options):
 
 @cli.command()
 @click.argument("bucket")
+@common_boto3_options
+def set_public_policy(bucket, **boto_options):
+    """
+    Set a public GET policy on an existing bucket
+
+    This allows anonymous users to download objects if they know their name:
+
+        s3-credentials set-public-policy my-bucket
+    """
+    s3 = make_client("s3", **boto_options)
+    if not bucket_exists(s3, bucket):
+        raise click.ClickException("Bucket {} does not exist".format(bucket))
+    bucket_policy = policies.bucket_policy_allow_all_get(bucket)
+    try:
+        s3.put_bucket_policy(Bucket=bucket, Policy=json.dumps(bucket_policy))
+    except botocore.exceptions.ClientError as e:
+        raise click.ClickException(str(e))
+
+
+@cli.command()
+@click.argument("bucket")
 @click.argument("key")
 @click.argument(
     "path",
