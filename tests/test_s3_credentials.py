@@ -1269,3 +1269,12 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_make_client_uses_profile(mocker):
+    from s3_credentials.cli import make_client
+
+    session = mocker.patch("s3_credentials.cli.boto3.Session")
+    make_client("s3", None, None, None, None, None, profile="my-profile")
+    session.assert_called_once_with(profile_name="my-profile")
+    session.return_value.client.assert_called_once_with("s3")
