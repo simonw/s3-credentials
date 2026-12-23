@@ -572,9 +572,19 @@ def create(
     if dry_run:
         click.echo("Would call create access key for user '{}'".format(username))
     else:
-        response = iam.create_access_key(
-            UserName=username,
-        )
+        try:
+            response = iam.create_access_key(
+                UserName=username,
+            )
+        except botocore.exceptions.ClientError as ex:
+            if ex.response.get("Error", {}).get("Code") == "LimitExceeded":
+                raise click.ClickException(
+                    "User {} already has the maximum number of access keys (2). "
+                    "Delete an existing access key before creating another.".format(
+                        username
+                    )
+                ) from ex
+            raise
         log("Created access key for user: {}".format(username))
         if format_ == "ini":
             click.echo(
