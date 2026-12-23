@@ -5,6 +5,7 @@ import click
 import configparser
 from csv import DictWriter
 import fnmatch
+import hashlib
 import io
 import itertools
 import json
@@ -22,6 +23,14 @@ PUBLIC_ACCESS_BLOCK_CONFIGURATION = {
     "BlockPublicPolicy": False,
     "RestrictPublicBuckets": False,
 }
+
+
+def _md5_file(path):
+    digest = hashlib.md5()
+    with open(path, "rb") as fp:
+        for chunk in iter(lambda: fp.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def bucket_exists(s3, bucket):
@@ -1049,8 +1058,16 @@ def put_object(bucket, key, path, content_type, silent, **boto_options):
 )
 @click.option("silent", "-s", "--silent", is_flag=True, help="Don't show progress bar")
 @click.option("--dry-run", help="Show steps without executing them", is_flag=True)
+@click.option("--skip", is_flag=True, help="Skip files that already exist in the bucket")
+@click.option(
+    "--skip-hash",
+    is_flag=True,
+    help="Skip files whose MD5 hash matches the existing object",
+)
 @common_boto3_options
-def put_objects(bucket, objects, prefix, silent, dry_run, **boto_options):
+def put_objects(
+    bucket, objects, prefix, silent, dry_run, skip, skip_hash, **boto_options
+):
     """
     Upload multiple objects to an S3 bucket
 
@@ -1098,10 +1115,19 @@ def put_objects(bucket, objects, prefix, silent, dry_run, **boto_options):
             final_key = prefix + key
         if dry_run:
             click.echo("{} => s3://{}/{}".format(path, bucket, final_key))
-        else:
-            s3.upload_file(
-                Filename=str(path), Bucket=bucket, Key=final_key, Callback=callback
-            )
+            return
+        if skip or skip_hash:
+            try:
+                info = s3.head_object(Bucket=bucket, Key=final_key)
+            except botocore.exceptions.ClientError:
+                info = None
+            if info is not None and (
+                skip or info.get("ETag", "").strip('"') == _md5_file(path)
+            ):
+                return
+        s3.upload_file(
+            Filename=str(path), Bucket=bucket, Key=final_key, Callback=callback
+        )
 
     if not silent and not dry_run:
         total_size = sum(p[0].stat().st_size for p in paths)
@@ -1174,8 +1200,16 @@ def get_object(bucket, key, output, **boto_options):
     help="Glob patterns for files to download, e.g. '*/*.js'",
 )
 @click.option("silent", "-s", "--silent", is_flag=True, help="Don't show progress bar")
+@click.option("--skip", is_flag=True, help="Skip files that already exist locally")
+@click.option(
+    "--skip-hash",
+    is_flag=True,
+    help="Skip files whose local MD5 hash matches the object",
+)
 @common_boto3_options
-def get_objects(bucket, keys, output, patterns, silent, **boto_options):
+def get_objects(
+    bucket, keys, output, patterns, silent, skip, skip_hash, **boto_options
+):
     """
     Download multiple objects from an S3 bucket
 
@@ -1234,12 +1268,22 @@ def get_objects(bucket, keys, output, patterns, silent, **boto_options):
     errors = []
 
     def download(key, callback=None):
+        target = output_dir / key
+        if target.exists() and (skip or skip_hash):
+            if skip:
+                return
+            try:
+                info = s3.head_object(Bucket=bucket, Key=key)
+            except botocore.exceptions.ClientError:
+                info = None
+            if info is not None and info.get("ETag", "").strip('"') == _md5_file(target):
+                return
         # Ensure directory for key exists
-        key_dir = (output_dir / key).parent
+        key_dir = target.parent
         if not key_dir.exists():
             key_dir.mkdir(parents=True)
         try:
-            s3.download_file(bucket, key, str(output_dir / key), Callback=callback)
+            s3.download_file(bucket, key, str(target), Callback=callback)
         except botocore.exceptions.ClientError as e:
             errors.append("Not found: {}".format(key))
 

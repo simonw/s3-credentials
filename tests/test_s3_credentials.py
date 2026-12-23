@@ -1269,3 +1269,86 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_get_objects_skip_and_skip_hash(moto_s3_populated):
+    runner = CliRunner()
+    with runner.isolated_filesystem():
+        # Initial download
+        result = runner.invoke(
+            cli, ["get-objects", "my-bucket", "one.txt"], catch_exceptions=False
+        )
+        assert result.exit_code == 0
+        pathlib.Path("one.txt").write_text("local-change")
+        # --skip keeps existing file
+        result = runner.invoke(
+            cli,
+            ["get-objects", "my-bucket", "one.txt", "--skip"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert pathlib.Path("one.txt").read_text() == "local-change"
+        # --skip-hash downloads when hash differs
+        result = runner.invoke(
+            cli,
+            ["get-objects", "my-bucket", "one.txt", "--skip-hash"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert pathlib.Path("one.txt").read_text() == "one.txt"
+        # --skip-hash skips when hash matches
+        pathlib.Path("one.txt").write_text("one.txt")
+        result = runner.invoke(
+            cli,
+            ["get-objects", "my-bucket", "one.txt", "--skip-hash"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert pathlib.Path("one.txt").read_text() == "one.txt"
+
+
+def test_put_objects_skip_and_skip_hash(moto_s3):
+    runner = CliRunner()
+    with runner.isolated_filesystem():
+        pathlib.Path("one.txt").write_text("one")
+        result = runner.invoke(
+            cli,
+            ["put-objects", "my-bucket", "one.txt"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert (
+            moto_s3.get_object(Bucket="my-bucket", Key="one.txt")["Body"].read()
+            == b"one"
+        )
+        pathlib.Path("one.txt").write_text("changed")
+        result = runner.invoke(
+            cli,
+            ["put-objects", "my-bucket", "one.txt", "--skip"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert (
+            moto_s3.get_object(Bucket="my-bucket", Key="one.txt")["Body"].read()
+            == b"one"
+        )
+        result = runner.invoke(
+            cli,
+            ["put-objects", "my-bucket", "one.txt", "--skip-hash"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert (
+            moto_s3.get_object(Bucket="my-bucket", Key="one.txt")["Body"].read()
+            == b"changed"
+        )
+        result = runner.invoke(
+            cli,
+            ["put-objects", "my-bucket", "one.txt", "--skip-hash"],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert (
+            moto_s3.get_object(Bucket="my-bucket", Key="one.txt")["Body"].read()
+            == b"changed"
+        )
