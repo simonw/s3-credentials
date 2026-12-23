@@ -716,8 +716,9 @@ def list_roles(role_names, details, nl, csv, tsv, **boto_options):
 
 @cli.command()
 @click.argument("usernames", nargs=-1)
+@common_output_options
 @common_boto3_options
-def list_user_policies(usernames, **boto_options):
+def list_user_policies(usernames, nl, csv, tsv, **boto_options):
     """
     List inline policies for specified users
 
@@ -728,6 +729,29 @@ def list_user_policies(usernames, **boto_options):
     iam = make_client("iam", **boto_options)
     if not usernames:
         usernames = [user["UserName"] for user in paginate(iam, "list_users", "Users")]
+    if nl or csv or tsv:
+        def iterate():
+            for username in usernames:
+                for policy_name in paginate(
+                    iam, "list_user_policies", "PolicyNames", UserName=username
+                ):
+                    policy_response = iam.get_user_policy(
+                        UserName=username, PolicyName=policy_name
+                    )
+                    yield {
+                        "UserName": username,
+                        "PolicyName": policy_name,
+                        "PolicyDocument": policy_response["PolicyDocument"],
+                    }
+
+        output(
+            iterate(),
+            ("UserName", "PolicyName", "PolicyDocument"),
+            nl,
+            csv,
+            tsv,
+        )
+        return
     for username in usernames:
         click.echo("User: {}".format(username))
         for policy_name in paginate(
