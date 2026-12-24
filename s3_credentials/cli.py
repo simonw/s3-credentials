@@ -266,6 +266,12 @@ def policy(buckets, read_only, write_only, prefix, extra_statements, public_buck
     is_flag=True,
 )
 @click.option(
+    "--tag",
+    "tags",
+    multiple=True,
+    help="Tag created resources with KEY=VALUE (can be repeated)",
+)
+@click.option(
     "--website",
     help="Configure bucket to act as a website, using index.html and error.html",
     is_flag=True,
@@ -304,6 +310,7 @@ def create(
     create_bucket,
     prefix,
     public,
+    tags,
     website,
     read_only,
     write_only,
@@ -331,6 +338,12 @@ def create(
 
         s3-credentials create my-existing-bucket --write-only -d 15m
     """
+    parsed_tags = []
+    for tag in tags:
+        if "=" not in tag:
+            raise click.BadParameter("--tag values must be KEY=VALUE")
+        key, value = tag.split("=", 1)
+        parsed_tags.append({"Key": key, "Value": value})
     if read_only and write_only:
         raise click.ClickException(
             "Cannot use --read-only and --write-only at the same time"
@@ -415,6 +428,11 @@ def create(
                         info += " in region: {}".format(bucket_region)
                     log(info)
 
+                    if parsed_tags:
+                        s3.put_bucket_tagging(
+                            Bucket=bucket, Tagging={"TagSet": parsed_tags}
+                        )
+                        log("Tagged bucket")
                     if public:
                         s3.put_public_access_block(
                             Bucket=bucket,
@@ -567,6 +585,9 @@ def create(
                 UserName=username,
             )
             log("Attached policy {} to user {}".format(policy_name, username))
+        if parsed_tags:
+            iam.tag_user(UserName=username, Tags=parsed_tags)
+            log("Tagged user")
 
     # Retrieve and print out the credentials
     if dry_run:
