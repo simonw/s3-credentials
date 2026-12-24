@@ -1269,3 +1269,27 @@ def test_delete_objects_dry_run(moto_s3_populated, arg):
         assert "directory/two.txt" in result.output
         after_keys = get_keys()
         assert before_keys == after_keys
+
+
+def test_create_resource_tags(moto_s3):
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "create",
+            "tagged-bucket",
+            "--create-bucket",
+            "--tag",
+            "project=test",
+            "--tag",
+            "owner=me",
+            "--username",
+            "tagged-user",
+        ],
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0, result.output
+    assert moto_s3.get_bucket_tagging(Bucket="tagged-bucket")["TagSet"] == [
+        {"Key": "project", "Value": "test"},
+        {"Key": "owner", "Value": "me"},
+    ]
